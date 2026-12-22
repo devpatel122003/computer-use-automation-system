@@ -24,6 +24,11 @@ unified console (target switcher, console-reachable escalation, "Register a new 
 real and worth trying, but explicitly **beyond what either brief requires** — see `REPORT.md`
 §9 and [`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md).
 
+## Inspect a run without a model key
+
+Start with [recorded evidence](evidence/) and match an artifact to [the schema](src/artifact/). Follow the action sequence into [the replay engine](src/replay/). If a run pauses, compare the last completed checkpoint with the approval rules before retrying. Repeating a successful write can duplicate its effect. See [replay behavior](docs/06-deterministic-replay.md) and [security guidance](SECURITY.md).
+
+
 ## What's in here
 
 One clear job per directory; see [`docs/01-system-design.md`](docs/01-system-design.md) for
