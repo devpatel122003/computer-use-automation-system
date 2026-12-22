@@ -24,6 +24,23 @@ unified console (target switcher, console-reachable escalation, "Register a new 
 real and worth trying, but explicitly **beyond what either brief requires** — see `REPORT.md`
 §9 and [`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md).
 
+## Inspect a run without a model key
+
+Start with [recorded evidence](evidence/) and match an artifact to [the schema](src/artifact/). Follow the action sequence into [the replay engine](src/replay/). If a run pauses, compare the last completed checkpoint with the approval rules before retrying. Repeating a successful write can duplicate its effect. See [replay behavior](docs/06-deterministic-replay.md) and [security guidance](SECURITY.md).
+
+## Decide whether a replay can continue
+
+A recording describes the intended work. During replay, the current page and the last completed step determine what can safely happen next.
+
+| Observation | Inspect | Decision |
+| --- | --- | --- |
+| A control changed or disappeared | [Drift detection](src/replay/drift.ts) | Compare the recorded target with the current screen. |
+| An action requires approval | [Execution policy](src/replay/execution-policy.ts) | Identify the operation and scope before authorizing the next step. |
+| The process stopped mid-run | [Checkpoint state](src/replay/checkpoint.ts) | Establish the last completed step and check whether any external effect already occurred. |
+| A recovery suggestion appears | [Assisted recovery](src/replay/assisted-recovery.ts) | Review the suggested action against the original goal. |
+
+For a code change, start with [checkpoint tests](src/replay/checkpoint.test.ts) and [drift tests](src/replay/drift.test.ts). Use the mock application for a browser run and synthetic records for any write path. The [adaptation guide](ADAPTATION.md) explains how the example changes when the target application changes.
+
 ## What's in here
 
 One clear job per directory; see [`docs/01-system-design.md`](docs/01-system-design.md) for
