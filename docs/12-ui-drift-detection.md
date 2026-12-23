@@ -254,4 +254,4 @@ its own row.
 - [`10-confidence-and-approval.md`](10-confidence-and-approval.md) — how the drift-adjusted label becomes a real circuit breaker on unattended replay
 - [`11-cross-tenant-reuse.md`](11-cross-tenant-reuse.md) — the tenant-override fingerprint collision this signal's loader had to account for
 - [`REPORT.md`](../REPORT.md) — "Determinism & error handling" and "Stretch goals" for the full narrative, including the circuit-breaker regression this exclusion fixed
-- [`README.md`](../README.md) — demo path step 7 for this exact command in context
+- [`DEMO.md`](DEMO.md) — step 7 for this exact command in context

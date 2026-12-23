@@ -290,4 +290,4 @@ at `evidence/runs/replay-2026-08-25T17-58-23-091Z`.
 - [`12-ui-drift-detection.md`](12-ui-drift-detection.md) — per-tenant drift signals, and the fingerprint-collision bug this surfaced twice
 - [`SECURITY.md`](../SECURITY.md) — the path-traversal fix and the capability API's authentication model
 - [`REPORT.md`](../REPORT.md) — "Heterogeneity & multi-tenant" and "Stretch goals: Cross-tenant reuse" for the full design narrative
-- [`README.md`](../README.md) — demo path step 6 for these exact commands in context
+- [`DEMO.md`](DEMO.md) — step 6 for these exact commands in context

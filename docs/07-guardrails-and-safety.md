@@ -362,7 +362,7 @@ Two independent mechanisms, layered:
 ### A worked technical example
 
 Discovery's confirmation prompt for the one risky route in this demo config, exactly as it
-appears on a real run (`README.md` step 2):
+appears on a real run (`docs/DEMO.md` step 2):
 
 ```
 === RISKY ACTION REQUIRES CONFIRMATION ===
@@ -410,4 +410,4 @@ immediately.
 - [`../REPORT.md`](../REPORT.md) — see "6. Safety" for the original design write-up this doc
   expands on
 - [`../SECURITY.md`](../SECURITY.md) — the project's broader security posture
-- [`../README.md`](../README.md) — step 2's real confirmation-prompt example used above
+- [`DEMO.md`](DEMO.md) — step 2's real confirmation-prompt example used above

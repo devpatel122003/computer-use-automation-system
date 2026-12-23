@@ -268,4 +268,4 @@ honestly rather than filtering them out.
 - [`10-confidence-and-approval.md`](10-confidence-and-approval.md) — the lifetime confidence score and the circuit breaker this canary runs through unmodified
 - [`12-ui-drift-detection.md`](12-ui-drift-detection.md) — the drift-adjusted label that feeds into the same circuit breaker
 - [`REPORT.md`](../REPORT.md) — "Stretch goals: Multi-run stability" for the full design narrative and real evidence
-- [`README.md`](../README.md) — demo path step 14 for this exact command in context
+- [`DEMO.md`](DEMO.md) — step 14 for this exact command in context

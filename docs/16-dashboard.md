@@ -217,4 +217,4 @@ Replay vs. discovery     4.8x faster   6.9 model call(s) avoided, every invocati
 - [`18-compliance-audit-export.md`](18-compliance-audit-export.md) — the other read-only, "presentation on existing evidence" addition, for a different audience
 - [`../REPORT.md`](../REPORT.md) — §1 "Architecture" for the dashboard's explicit scope, §7 "Cuts" for the registry race condition
 - [`../SECURITY.md`](../SECURITY.md) — HTTP Basic auth details, timing-safe comparison, fail-closed startup
-- [`../README.md`](../README.md) — demo step 8, "Capability dashboard"
+- [`DEMO.md`](DEMO.md) — step 8, "Capability dashboard"

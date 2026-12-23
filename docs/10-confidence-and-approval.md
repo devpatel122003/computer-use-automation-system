@@ -280,4 +280,4 @@ Confidence: medium (8/9 clean runs)
 - [`12-ui-drift-detection.md`](12-ui-drift-detection.md) — the drift-adjusted label that feeds the confidence circuit breaker
 - [`17-multi-run-stability.md`](17-multi-run-stability.md) — the recent-window health signal built on top of this same history
 - [`REPORT.md`](../REPORT.md) — "Stretch goals: Confidence & approval" for the full design narrative and real evidence
-- [`README.md`](../README.md) — demo path step 5 and step 10 for these exact commands in context
+- [`DEMO.md`](DEMO.md) — step 5 and step 10 for these exact commands in context

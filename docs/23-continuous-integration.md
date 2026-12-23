@@ -38,8 +38,8 @@ green/red checkmark on GitHub) runs three checks, in order, every time:
 
 1. **`npm run typecheck`** — makes sure every file is internally consistent about what kind
    of data it expects and returns, without actually running any of the program.
-2. **`npm test`** — runs the full automated test suite (as of this writing, 303 tests across
-   35 files) against a *simulated* version of the browser-driving layer — no real browser
+2. **`npm test`** — runs the full automated test suite (as of this writing, 332 tests across
+   38 files) against a *simulated* version of the browser-driving layer — no real browser
    is opened during this check, which is exactly why this can run inside GitHub's own cloud
    machines with no visible display.
 3. **`npm audit --omit=dev --audit-level=high`** — checks every dependency this project
@@ -188,8 +188,8 @@ $ npm run typecheck
 
 $ npm test
 > vitest run
- Test Files  35 passed (35)
-      Tests  303 passed (303)
+ Test Files  38 passed (38)
+      Tests  332 passed (332)
    Duration  ...
 
 $ npm audit --omit=dev --audit-level=high
@@ -228,5 +228,5 @@ summarizing all of them once they all pass.
 - [`22-docker-and-containers.md`](22-docker-and-containers.md) — the other piece of infrastructure added in the same pass, kept equally minimal
 - [`24-git-and-version-control.md`](24-git-and-version-control.md) — why `main` is the only branch these triggers need to care about
 - [`02-glossary.md`](02-glossary.md) — the short definition of "CI" this file expands on
-- [`../README.md`](../README.md) — "Continuous integration" and "Type-checking & tests" for the same story with real commands
+- [`../README.md`](../README.md#testing-and-ci) — "Testing and CI" for the same story with real commands
 - [`../REPORT.md`](../REPORT.md) — the original design write-up this expands on

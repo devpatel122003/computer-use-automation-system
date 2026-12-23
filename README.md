@@ -1,28 +1,201 @@
 # Computer-Use Automation System
 
 [![CI](https://github.com/devpatel122003/computer-use-automation-system/actions/workflows/ci.yml/badge.svg)](https://github.com/devpatel122003/computer-use-automation-system/actions/workflows/ci.yml)
+![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-browser%20automation-2EAD33?logo=playwright&logoColor=white)
+![Tests: 332 passing](https://img.shields.io/badge/tests-332%20passing-brightgreen)
 
-A small, real end-to-end slice of the system described in the take-home brief: an LLM drives
-a live web app to accomplish a goal (**discovery**), the successful run is recorded as a
-typed, versioned **capability artifact**, and that artifact **replays deterministically** —
-no model involved — with structured success / business-outcome / failure results, an
-allowlist-based guardrail layer, and a real (not mocked) human-escalation handoff. It also
-includes five of the take-home brief's six Section 8 stretch goals (confidence & approval,
-cross-tenant reuse, an agent-facing capability interface, assisted/vision-grounded fallback,
-and multi-run stability) and a full adaptation to a second, live legacy target (MERIDIAN
-CORE).
+**An LLM agent that learns to operate a legacy web app once, records what it did as a typed,
+versioned "capability," and then replays that capability deterministically with no model in
+the loop.** Built for back-office banking software that has no API: the only way in is the
+same screen a human teller uses.
 
-**This README is deliberately just setup + exact commands.** The reasoning, trade-offs, and
-evidence behind every decision live in `docs/` (one topic per file — see
-[`docs/README.md`](docs/README.md) for the index) and the short [`REPORT.md`](REPORT.md)
-design write-up. [`SECURITY.md`](SECURITY.md) has the consolidated threat model.
+> Teach it a task once ("open a savings account for member 10001"), and from then on the task
+> runs as a checked, replayable script, with guardrails on every action and a real human
+> handoff when something unexpected happens.
 
-**Reading guide.** If you're evaluating against either brief: this file's `## Demo path`
-through step **11**, plus `## MERIDIAN CORE adaptation demo path`, is the graded core. Steps
-**12–15** are the take-home's own stretch goals. Everything under **11c** describing the
-unified console (target switcher, console-reachable escalation, "Register a new target") is
-real and worth trying, but explicitly **beyond what either brief requires** — see `REPORT.md`
-§9 and [`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md).
+---
+
+## Table of contents
+
+- [The problem](#the-problem)
+- [How it works](#how-it-works)
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Try it in five minutes](#try-it-in-five-minutes)
+- [Inspect a run without a model key](#inspect-a-run-without-a-model-key)
+- [Decide whether a replay can continue](#decide-whether-a-replay-can-continue)
+- [Repository layout](#repository-layout)
+- [Documentation](#documentation)
+- [Testing and CI](#testing-and-ci)
+- [Tech stack](#tech-stack)
+- [Known limits](#known-limits)
+- [Project background](#project-background)
+
+---
+
+## The problem
+
+Banks and credit unions still run core software from decades ago. It works, but it has no
+API, no test IDs, and often no accessible labels. AI assistants can understand what a member
+wants ("move $100 to savings"), but something still has to actually do it inside that old
+screen, safely, every time, across hundreds of slightly different installations.
+
+Asking an LLM to click through the UI on every request is slow, expensive, and
+non-deterministic. This project uses the LLM only once per task, to *discover* how to do it,
+and turns that run into something a plain program can repeat.
+
+More on the problem in plain language: [`docs/00-problem-and-solution.md`](docs/00-problem-and-solution.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+    Goal["Goal in plain English<br/>+ start URL"] --> Discovery
+    subgraph Discovery["1. Discovery (LLM, once)"]
+        Observe["Observe page<br/>(role-based DOM scan)"] --> Decide["Gemini picks<br/>one action"]
+        Decide --> Check["Guardrails<br/>allow / confirm / block"]
+        Check --> Act["Act via Playwright"]
+        Act --> Observe
+    end
+    Discovery -->|on finish| Artifact["2. Capability artifact<br/>typed inputs, outputs,<br/>steps, locator fallbacks,<br/>known outcomes"]
+    Artifact --> Replay["3. Deterministic replay<br/>(no model calls)"]
+    Params["New parameters<br/>e.g. memberId=10002"] --> Replay
+    Replay --> Result{"Result"}
+    Result --> S["success + typed outputs"]
+    Result --> B["business_outcome<br/>e.g. member_not_found"]
+    Result --> F["failure<br/>step, expected vs observed,<br/>screenshot"]
+    Replay -.->|stuck or risky| Human["Human takes over<br/>the same live browser,<br/>then resumes"]
+```
+
+1. **Discover.** The agent looks at a flattened, screen-reader-style view of the page, asks
+   Gemini for exactly one action per turn, checks it against the guardrail policy, and
+   performs it in a real Chromium window.
+2. **Record.** A successful run becomes a capability artifact: a Zod-validated JSON contract
+   with typed input parameters, typed outputs, ordered steps, a fallback chain of locators
+   per step, and the normal "not an error" outcomes the app can produce.
+3. **Replay.** The artifact runs again with new parameters and zero model calls. The same
+   guardrail and locator code is used as in discovery, so replay cannot drift from what was
+   verified.
+4. **Escalate.** When replay hits something it cannot handle safely, it pauses and hands the
+   exact same browser session to a human, who can fix it and resume, from the terminal or
+   from a card in the web console.
+
+Full module map and data flow: [`docs/01-system-design.md`](docs/01-system-design.md).
+
+## Features
+
+**Core loop**
+- LLM discovery agent with function calling, retry, and model fallback on quota exhaustion
+- Typed, versioned capability artifacts with cross-field schema validation
+- Deterministic replay with a three-way result: `success`, `business_outcome`, `failure`
+- One automatic recovery for session timeouts (re-authenticate and retry)
+
+**Safety**
+- Route and HTTP-method allowlist, checked before every action using the real predicted
+  destination (a form's actual method and action, a link's actual href)
+- Risky actions need human confirmation until a capability is approved *and* still scores
+  well (a confidence circuit breaker, not a static flag)
+- Redaction of sensitive field names and registered secret values in all run evidence
+- Human escalation on the same live session, from the CLI or from the browser console
+
+**Operating at scale**
+- Confidence scoring and approval workflow per capability
+- Cross-tenant reuse: one artifact replayed against a rebranded tenant through a small
+  override file, with no re-recording
+- UI-drift detection and self-healing locator proposals
+- Canary checks for "is this healthy right now," plus a compliance/audit report export
+
+**Interfaces**
+- HTTP capability API an AI agent can discover and call by name with typed arguments
+- Natural-language planner, a CLI chat, and a web chat console with voice input and
+  confirm-before-acting
+- Read-only ops dashboard (contract, approval, confidence, drift, run history)
+
+**Targets it has been run against**
+- `mock-bank`: a deliberately old-fashioned local credit-union app with seeded error cases
+- `utility-mock`: an unrelated utility-company app, used to test generalization
+- MERIDIAN CORE: a hosted sample legacy credit-union console provided for the adaptation
+  project, with six recorded and approved capabilities (see [`ADAPTATION.md`](ADAPTATION.md))
+
+## Quick start
+
+Requires **Node.js 20 or newer**.
+
+```bash
+git clone https://github.com/devpatel122003/computer-use-automation-system.git
+cd computer-use-automation-system
+npm install
+npx playwright install chromium   # one-time browser download
+cp .env.example .env              # then fill in the values below
+```
+
+Edit `.env` (it is git-ignored):
+
+```dotenv
+GEMINI_API_KEY=your-key-here          # https://ai.google.dev
+GEMINI_MODEL=gemini-3.7-flash
+GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-2.5-flash,gemini-2.0-flash
+
+# Needed only for the capability API and dashboard
+CAPABILITY_API_KEY=generate-a-random-value
+DASHBOARD_PASSWORD=generate-a-random-value
+```
+
+Generate the last two with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+```
+
+Replay and the mock-bank app need neither key: replay never calls the model. Every variable
+is documented in [`.env.example`](.env.example). If you hit a Gemini free-tier daily quota,
+calls fall back through `GEMINI_FALLBACK_MODELS` automatically; see
+[`docs/20-gemini-quota-and-resilience.md`](docs/20-gemini-quota-and-resilience.md).
+
+## Try it in five minutes
+
+**1. Start the target app** (leave it running):
+
+```bash
+npm run mock-bank
+```
+
+**2. Replay a capability that is already recorded** (no API key needed):
+
+```bash
+npm run replay -- \
+  --artifact evidence/artifacts/open-sub-account.artifact.json \
+  --params '{"username":"demo_operator","password":"demo_password","memberId":"10002","accountType":"Savings","initialDeposit":"100"}' \
+  --allow-risky true
+```
+
+A Chromium window opens and walks through the flow. Try `"memberId":"40404"` to see a clean
+`business_outcome: member_not_found` instead of a crash.
+
+**3. Watch the agent discover a task from scratch** (needs `GEMINI_API_KEY`):
+
+```bash
+npm run run-agent -- --artifact-out evidence/artifacts/my-open-sub-account.artifact.json
+```
+
+Type `yes` when asked to confirm the risky step. On success it writes a new artifact to the
+path given. (Without `--artifact-out` it overwrites the checked-in, already-approved
+`open-sub-account` artifact, which sends it back to `draft`.)
+
+**4. Use the chat console:**
+
+```bash
+npm run dev-all
+```
+
+This starts every server in one terminal. Open <http://localhost:4800> and ask
+*"Open a savings account for member 10001 with $50."*
+
+The complete walkthrough (escalation, approval, cross-tenant reuse, drift, the dashboard, the
+capability API, vision fallback, canary checks, the MERIDIAN CORE target, and Docker) is in
+**[`docs/DEMO.md`](docs/DEMO.md)**.
 
 ## Inspect a run without a model key
 
@@ -41,471 +214,99 @@ A recording describes the intended work. During replay, the current page and the
 
 For a code change, start with [checkpoint tests](src/replay/checkpoint.test.ts) and [drift tests](src/replay/drift.test.ts). Use the mock application for a browser run and synthetic records for any write path. The [adaptation guide](ADAPTATION.md) explains how the example changes when the target application changes.
 
-## What's in here
+## Repository layout
 
-One clear job per directory; see [`docs/01-system-design.md`](docs/01-system-design.md) for
-the full module map and data flow.
-
-- `apps/mock-bank/` — the primary target app (legacy-styled, no test IDs; five flows plus
-  seeded error/edge scenarios) — [`docs/25-mock-bank-target-app.md`](docs/25-mock-bank-target-app.md)
-- `apps/utility-mock/` — a second, independent fixture app (different domain, used to test
-  generalization to a genuinely unfamiliar UI) — [`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md)
-- `src/surface/` — the `Surface` perceive/act abstraction + its Playwright implementation —
-  [`docs/03-surface-abstraction.md`](docs/03-surface-abstraction.md)
-- `src/agent/` — the discovery loop (observe → Gemini function-call → act) + model-retry/
-  fallback — [`docs/04-discovery-agent.md`](docs/04-discovery-agent.md),
-  [`docs/20-gemini-quota-and-resilience.md`](docs/20-gemini-quota-and-resilience.md)
-- `src/artifact/` — the capability schema (Zod), the recorder, the confidence/approval
-  registry, cross-tenant overrides — [`docs/05-artifact-schema.md`](docs/05-artifact-schema.md),
-  [`docs/10-confidence-and-approval.md`](docs/10-confidence-and-approval.md),
-  [`docs/11-cross-tenant-reuse.md`](docs/11-cross-tenant-reuse.md)
-- `src/replay/` — the deterministic replay engine, checkpoints, UI-drift signal, the
-  confidence circuit breaker, opt-in assisted recovery —
-  [`docs/06-deterministic-replay.md`](docs/06-deterministic-replay.md),
-  [`docs/12-ui-drift-detection.md`](docs/12-ui-drift-detection.md),
-  [`docs/13-assisted-fallback-and-vision.md`](docs/13-assisted-fallback-and-vision.md)
-- `src/dashboard/` — read-only ops page — [`docs/16-dashboard.md`](docs/16-dashboard.md)
-- `src/api/` — the agent-facing capability API + the HTTP-native human-escalation registry —
-  [`docs/14-capability-api.md`](docs/14-capability-api.md),
-  [`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md)
-- `src/frontend/` + `src/chat-ui/` — natural-language → capability planner, the CLI and web/
-  voice chat console (multi-target, with the escalation card and "Register a new target") —
-  [`docs/15-conversational-frontend.md`](docs/15-conversational-frontend.md),
-  [`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md)
-- `src/guardrails/` — allowlist policy, risk classification, redaction —
-  [`docs/07-guardrails-and-safety.md`](docs/07-guardrails-and-safety.md)
-- `src/escalation/` — the terminal-prompt pause/human-takeover/resume controller —
-  [`docs/08-escalation-and-handoff.md`](docs/08-escalation-and-handoff.md)
-- `src/http/` — API-key/Basic auth + structured access logging —
-  [`docs/19-security-and-authentication.md`](docs/19-security-and-authentication.md)
-- `src/evidence/` — the JSONL run logger + compliance/audit export —
-  [`docs/09-evidence-and-logging.md`](docs/09-evidence-and-logging.md),
-  [`docs/18-compliance-audit-export.md`](docs/18-compliance-audit-export.md)
-- `src/cli/` — every entry point (`run-agent*`, `replay`, `approve`, `record-capability`,
-  `escalation-resume-demo`, `canary-check`, ...) and each capability's domain config
-- `evidence/` — real discovery/replay runs, artifacts, and registries checked in as proof
-- `Dockerfile.*` + `docker-compose.yml` — containerizes the long-running services —
-  [`docs/22-docker-and-containers.md`](docs/22-docker-and-containers.md)
-- `.github/workflows/ci.yml` — typecheck + test + audit on every push —
-  [`docs/23-continuous-integration.md`](docs/23-continuous-integration.md)
-- `.env.example` — every environment variable, documented, safe to commit
-
-## Setup
-
-Requires Node.js >= 20.
-
-```bash
-npm install
-npx playwright install chromium   # one-time browser download
-cp .env.example .env              # fill in real values below (git-ignored)
-```
-
-```
-GEMINI_API_KEY=your-key-here
-GEMINI_MODEL=gemini-3.7-flash
-GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-2.5-flash,gemini-2.0-flash
-
-# Required to start the capability API and dashboard (SECURITY.md "Authentication")
-CAPABILITY_API_KEY=generate-a-random-value
-DASHBOARD_PASSWORD=generate-a-random-value
-```
-
-Get a Gemini key at https://ai.google.dev. Generate the other two yourself, e.g.
-`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`. Plain
-`npm run replay` and `npm run mock-bank` need neither — replay never calls the model, and
-mock-bank is the target app, not a secured surface.
-
-Gemini's free-tier daily quotas are small; every real Gemini call in this repo automatically
-falls back across `GEMINI_FALLBACK_MODELS` the moment the *primary* model's daily quota (not
-just a per-minute rate limit) is exhausted — see
-[`docs/20-gemini-quota-and-resilience.md`](docs/20-gemini-quota-and-resilience.md) if you hit
-this mid-demo.
-
-## Demo path
-
-Everything below assumes you're in the repo root.
-
-**Want everything running at once instead of one terminal per server?**
-
-```bash
-npm run dev-all
-```
-
-Starts mock-bank (4000), both capability-api instances (4700/4701), both dashboards
-(4600/4601), and the chat-ui console (4800) together in one terminal, output prefixed by
-service name. Ctrl+C stops all of them. Steps 1+ below are the same servers started
-individually, useful when you want a given service's output isolated in its own terminal.
-
-**1. Start the target app** (separate terminal, keeps running):
-
-```bash
-npm run mock-bank
-# -> mock-bank listening on http://localhost:4000
-```
-
-**2. Run the discovery agent** against a real goal — launches a real headed Chromium window,
-drives it with Gemini, and on success writes evidence + a capability artifact:
-
-```bash
-npm run run-agent
-```
-
-Default goal opens a sub-account for member `10001`. You'll get one terminal confirmation
-prompt (opening an account is `risky`) — type `yes`. On success:
-`evidence/artifacts/open-sub-account.artifact.json` is written. Flags:
-`--goal "..."`, `--start-url ...`, `--headless true`, `--artifact-out path.json`. Full loop
-design: [`docs/04-discovery-agent.md`](docs/04-discovery-agent.md).
-
-**2b. A real escalation resolved with `resume`, not `abort`** — a human redirects the same
-live session to a permitted member, and the goal completes afterward on that same session:
-
-```bash
-npm run escalation-resume-demo
-```
-
-Why this one, and what's scripted vs. real: [`docs/08-escalation-and-handoff.md`](docs/08-escalation-and-handoff.md).
-
-**3. Replay the artifact** — deterministic, no LLM call:
-
-```bash
-curl -s -X POST http://localhost:4000/__test__/reset   # optional: clean slate
-
-npm run replay -- \
-  --artifact evidence/artifacts/open-sub-account.artifact.json \
-  --params '{"username":"demo_operator","password":"demo_password","memberId":"10002","accountType":"Savings","initialDeposit":"100"}' \
-  --allow-risky true
-```
-
-`--allow-risky true` is only honored once the artifact is `approved` (step 5) — on a fresh
-recording it's ignored and you'll be prompted interactively instead.
-
-**4. A real error/exceptional-state replay.** Deterministic trigger IDs in
-`apps/mock-bank/src/data.ts`:
-
-| memberId | Result |
+| Path | What it holds |
 |---|---|
-| `10001`, `10002` | happy path |
-| `40404` (or any unseeded ID) | `business_outcome: member_not_found` |
-| `99999` | `business_outcome: permission_denied` |
-| `55555` | 3s simulated slow load (handled transparently) |
-| `90909` | session times out **once** mid-flow, then re-authenticates and retries (`recoverable`) |
-| any memberId + `initialDeposit` under `25` | `business_outcome: validation_error` |
+| [`src/surface/`](src/surface) | `Surface` observe/act abstraction and its Playwright implementation |
+| [`src/agent/`](src/agent) | Discovery loop, tool schemas, model retry and fallback |
+| [`src/artifact/`](src/artifact) | Capability schema (Zod), recorder, approval registry, tenant overrides |
+| [`src/replay/`](src/replay) | Deterministic replay engine, checkpoints, drift, self-heal, assisted recovery |
+| [`src/guardrails/`](src/guardrails) | Allowlist policy, risk classification, redaction |
+| [`src/escalation/`](src/escalation) | Pause, human takeover, resume |
+| [`src/evidence/`](src/evidence) | JSONL run logger and compliance/audit report |
+| [`src/api/`](src/api) | Agent-facing capability API and HTTP escalation registry |
+| [`src/frontend/`](src/frontend), [`src/chat-ui/`](src/chat-ui) | Natural-language planner and the web/voice chat console |
+| [`src/dashboard/`](src/dashboard) | Read-only ops dashboard |
+| [`src/http/`](src/http) | API-key and Basic auth, operator registry, request logging |
+| [`src/cli/`](src/cli) | Every command-line entry point and each capability's config |
+| [`apps/mock-bank/`](apps/mock-bank) | Primary local target app (legacy-styled, no test IDs) |
+| [`apps/utility-mock/`](apps/utility-mock) | Second, unrelated fixture app |
+| [`config/`](config) | Allowlist, operators, tenant overrides, demo scripts, capability configs |
+| [`evidence/`](evidence) | Real checked-in runs: artifacts, JSONL logs, screenshots, registries |
+| [`docs/`](docs) | One file per topic, written for both non-technical and technical readers |
 
-```bash
-npm run replay -- \
-  --artifact evidence/artifacts/open-sub-account.artifact.json \
-  --params '{"username":"demo_operator","password":"demo_password","memberId":"40404","accountType":"Savings","initialDeposit":"100"}' \
-  --allow-risky true
-```
+## Documentation
 
-Full three-way contract and every edge case: [`docs/06-deterministic-replay.md`](docs/06-deterministic-replay.md).
+Start with the [documentation index](docs/README.md). The most useful entry points:
 
-**4b. A real (not simulated) `failure` result** — an `accountType` the app's dropdown doesn't
-actually offer:
-
-```bash
-npm run replay -- \
-  --artifact evidence/artifacts/open-sub-account.artifact.json \
-  --params '{"username":"demo_operator","password":"demo_password","memberId":"10001","accountType":"MoneyMarket","initialDeposit":"100"}' \
-  --allow-risky true
-```
-
-**4c. Resuming a REPLAY hard failure**, not just discovery's — member `77777` triggers an
-unexpected interstitial the recorded artifact never accounted for:
-
-```bash
-curl -s -X POST http://localhost:4000/__test__/reset
-npm run escalation-resume-replay-demo
-```
-
-Also available as a plain flag for any artifact: `--interactive-escalation true`. Why two
-paths, and what's scripted vs. real: [`docs/08-escalation-and-handoff.md`](docs/08-escalation-and-handoff.md).
-
-**4d. The same handoff, reachable from the console** — no terminal, no scripted click:
-
-```bash
-npm run capability-api    # headed by default
-npm run chat-ui
-```
-
-Open `http://localhost:4800`, ask *"Open a savings account for member 77777 with $50"*,
-confirm with "yes". A red intervention card shows a live screenshot + Resume/Abort while a
-real headed Chromium window sits on the interstitial — click through it for real, then click
-Resume. Full mechanism and what's verified:
-[`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md).
-
-**5. Confidence & approval (stretch goal).** A fresh artifact starts `draft`, where
-`--allow-risky` is ignored. Build history, then approve:
-
-```bash
-npm run approve -- --artifact evidence/artifacts/open-sub-account.artifact.json
-```
-
-```bash
-npm run replay -- \
-  --artifact evidence/artifacts/open-sub-account.artifact.json \
-  --params '{"username":"demo_operator","password":"demo_password","memberId":"10002","accountType":"Savings","initialDeposit":"100"}' \
-  --allow-risky true < /dev/null   # now fully unattended
-```
-
-Fingerprint-keyed (not just id+version), so a materially different re-recording starts back
-at `draft`. `--revoke true` sends one back manually. Full design:
-[`docs/10-confidence-and-approval.md`](docs/10-confidence-and-approval.md).
-
-**6. Cross-tenant reuse (stretch goal)** — the same artifact, replayed against a second,
-rebranded tenant via a small named override, no re-recording:
-
-```bash
-npm run mock-bank:northgate
-# -> mock-bank listening on http://localhost:4100 (tenant: northgate-cu)
-```
-
-```bash
-curl -s -X POST http://localhost:4100/__test__/reset
-
-npm run replay -- \
-  --artifact evidence/artifacts/open-sub-account.artifact.json \
-  --tenant-override config/tenant-overrides/northgate-cu.json \
-  --params '{"username":"demo_operator","password":"demo_password","memberId":"10001","accountType":"Savings","initialDeposit":"100"}'
-```
-
-Type `yes` at the prompt. Full design, including the negative-control proof the override is
-load-bearing: [`docs/11-cross-tenant-reuse.md`](docs/11-cross-tenant-reuse.md).
-
-**7. UI-drift signal** — diffs each replay's matched locator strategy against what was
-recorded:
-
-```bash
-npm run drift-report
-```
-
-**7b. Self-healing locator proposals** — generates an override's *shape* (never a value you
-didn't review) from the drift signal above:
-
-```bash
-npm run propose-override -- --tenant-id northgate-cu-url-only-negative-control
-```
-
-Both: [`docs/12-ui-drift-detection.md`](docs/12-ui-drift-detection.md).
-
-**8. Capability dashboard** — contract, approval/confidence, drift, and a discovery-vs-replay
-comparison in one page:
-
-```bash
-npm run dashboard
-# -> http://localhost:4600 (HTTP Basic auth: operator / your DASHBOARD_PASSWORD)
-```
-
-[`docs/16-dashboard.md`](docs/16-dashboard.md).
-
-**9. Agent-facing capability interface (stretch goal)** — an HTTP surface an AI agent could
-discover and invoke by name with typed args:
-
-```bash
-npm run capability-api
-# -> http://localhost:4700
-
-npm run agent-invoke-demo -- --params '{"username":"demo_operator","password":"demo_password","memberId":"10001","accountType":"Savings","initialDeposit":"100"}'
-```
-
-Takes an optional `tenantId` too (applies a step-6 override before replaying — see
-[`docs/14-capability-api.md`](docs/14-capability-api.md) for the full contract and tenant-aware
-invocation example).
-
-**10. Confidence circuit breaker** — an `approved` artifact whose drift-adjusted confidence
-has degraded still falls back to attended confirmation, regardless of `--allow-risky`:
-[`docs/10-confidence-and-approval.md`](docs/10-confidence-and-approval.md).
-
-**10b–10e. Four more independently-recorded capabilities**, proving the system generalizes
-past the first one — `create-member`, `check-balance` (read-only; extracts member name and a
-sub-accounts summary too, not just balances), `transfer-funds` (`insufficient_funds`/
-`invalid_transfer`), and `close-sub-account` (`already_closed`, `no_sub_account_to_close`):
-
-```bash
-npm run run-agent-create-member       # then: npm run replay -- --artifact evidence/artifacts/create-member.artifact.json --params '{"username":"demo_operator","password":"demo_password","fullName":"Priya Nair","initialChecking":"1000","initialSavings":"250"}' --allow-risky true
-npm run run-agent-check-balance       # then: npm run replay -- --artifact evidence/artifacts/check-balance.artifact.json --params '{"username":"demo_operator","password":"demo_password","memberId":"10001"}'
-npm run run-agent-transfer-funds      # then: npm run replay -- --artifact evidence/artifacts/transfer-funds.artifact.json --params '{"username":"demo_operator","password":"demo_password","memberId":"10001","fromAccount":"Checking","toAccount":"Savings","amount":"100"}' --allow-risky true
-npm run run-agent-close-sub-account   # then: npm run replay -- --artifact evidence/artifacts/close-sub-account.artifact.json --params '{"username":"demo_operator","password":"demo_password","memberId":"10002"}' --allow-risky true
-```
-
-Real gaps found and fixed while building these (the hidden-Close-link bug, the
-position-based-locator limit, the under-extracting check-balance):
-[`docs/25-mock-bank-target-app.md`](docs/25-mock-bank-target-app.md).
-
-**10f. Recording a new capability from one config file, no new source file:**
-
-```bash
-npm run record-capability -- --config config/capability-configs/mock-bank-check-balance.example.json
-```
-
-Still requires hand-authored `paramMappings`/`successCheckpoint`/`knownOutcomes` (that stays
-human, on purpose — see `REPORT.md` §7) — this only removes the need for a new `.ts` wrapper
-file to hold them. See the two example configs for the field-by-field shape.
-
-**11. Conversational front end** — natural language mapped to a capability + typed args by
-one Gemini call:
-
-```bash
-npm run agent-chat -- --message "Using operator demo_operator and password demo_password, open a savings account for member 10001 with a starting deposit of 100 dollars"
-```
-
-**11b. The same front end as a real chat (+ voice) web UI:**
-
-```bash
-npm run mock-bank && npm run capability-api && npm run chat-ui   # each if not already running
-```
-
-Open `http://localhost:4800`. Confirms before anything risky; supports chained requests
-("create a member, then open an account for them"). Design + real bugs found:
-[`docs/15-conversational-frontend.md`](docs/15-conversational-frontend.md).
-
-**11c. The unified, multi-target console** — one page/port, a target switcher (Mock Bank /
-MERIDIAN teller / MERIDIAN supervisor), a live capability catalog, per-target demo-script
-buttons, the console-reachable escalation card (4d), and "Register a new target." **Real, and
-worth trying — explicitly beyond what either brief requires.** Full write-up:
-[`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md).
-
-**12. Assisted fallback (stretch goal)** — one bounded, policy-checked LLM recovery per
-failed step, opt-in only:
-
-```bash
-npm run replay -- --artifact evidence/artifacts/open-sub-account.artifact.json \
-  --tenant-override config/tenant-overrides/_negative-control-url-only.json \
-  --params '{"username":"demo_operator","password":"demo_password","memberId":"10001","accountType":"Savings","initialDeposit":"100"}' \
-  --assisted-recovery true
-```
-
-**13. Vision-grounded fallback** — a canvas-only fixture with no DOM semantics at all:
-
-```bash
-npm run vision-fallback-demo
-```
-
-Both: [`docs/13-assisted-fallback-and-vision.md`](docs/13-assisted-fallback-and-vision.md).
-
-**14. Multi-run stability (stretch goal)** — a real, unattended canary replay + health
-read-out, meant for a schedule:
-
-```bash
-npm run canary-check -- --headless true
-```
-
-[`docs/17-multi-run-stability.md`](docs/17-multi-run-stability.md).
-
-**15. Compliance/audit export** — turns existing redacted evidence into a compliance report:
-
-```bash
-npm run compliance-report -- --out compliance-report.md
-```
-
-[`docs/18-compliance-audit-export.md`](docs/18-compliance-audit-export.md).
-
-## MERIDIAN CORE adaptation demo path
-
-Points the exact same core at a real, live, hosted legacy target — MERIDIAN CORE, a
-credit-union servicing console at `https://web-sample.interface-hiring.com` — with no code
-changes beyond what's named in [`ADAPTATION.md`](ADAPTATION.md) (read that first). No local
-app to start; six capabilities are recorded and approved under `evidence/artifacts-meridian/`:
-
-| Capability | Kind |
+| If you want to... | Read |
 |---|---|
-| `meridian-check-balance` | read |
-| `meridian-member-search` | read, by number or last name |
-| `meridian-transfer-funds` | write, review→post, irreversible — **minimum-bar #2** |
-| `meridian-open-share` | write, review→post |
-| `meridian-update-member` | write, single direct POST |
-| `meridian-place-hold` | write, review→post, supervisor-gated |
+| Understand the problem and the idea | [`docs/00-problem-and-solution.md`](docs/00-problem-and-solution.md) |
+| See how the pieces fit | [`docs/01-system-design.md`](docs/01-system-design.md) |
+| Look up a term | [`docs/02-glossary.md`](docs/02-glossary.md) |
+| Run every demo step | [`docs/DEMO.md`](docs/DEMO.md) |
+| Read the design summary | [`REPORT.md`](REPORT.md) |
+| See how it was adapted to a second, live target | [`ADAPTATION.md`](ADAPTATION.md) |
+| Review the threat model | [`SECURITY.md`](SECURITY.md) |
+| Prepare to present or explain it | [`PRESENTATION.md`](PRESENTATION.md) |
 
-Replay one (note the `--registry` flag — it defaults to the mock-bank one otherwise):
+Deep dives: [discovery agent](docs/04-discovery-agent.md),
+[artifact schema](docs/05-artifact-schema.md),
+[deterministic replay](docs/06-deterministic-replay.md),
+[guardrails](docs/07-guardrails-and-safety.md),
+[escalation](docs/08-escalation-and-handoff.md),
+[confidence and approval](docs/10-confidence-and-approval.md),
+[cross-tenant reuse](docs/11-cross-tenant-reuse.md),
+[capability API](docs/14-capability-api.md),
+[conversational front end](docs/15-conversational-frontend.md).
 
-```bash
-npm run replay -- \
-  --artifact evidence/artifacts-meridian/meridian-check-balance.artifact.json \
-  --registry evidence/artifacts-meridian/registry.json \
-  --params '{"username":"teller1","password":"password","branch":"MAIN-001","memberId":"100234"}'
-```
-
-A clean exceptional state, live — a teller attempting the supervisor-only Place Hold:
-
-```bash
-npm run replay -- \
-  --artifact evidence/artifacts-meridian/meridian-place-hold.artifact.json \
-  --registry evidence/artifacts-meridian/registry.json \
-  --params '{"username":"teller1","password":"password","branch":"MAIN-001","memberId":"102777","shareId":"102777-S0001","reasonCode":"LEGAL","notes":""}' \
-  --allow-risky true
-# -> business_outcome / supervisor_override_required, a real 403 from the live app
-```
-
-Injected faults: `?inject=<kind>` on a URL you drive manually, or globally via the live app's
-own `/settings` screen (`errorRate`/`forcedInject` — reset `forcedInject` to `""` afterward,
-it's global and shared).
-
-**Capability API, dashboard, and the console, pointed at MERIDIAN:**
-
-```bash
-npm run capability-api-meridian   # port 4701
-npm run dashboard-meridian        # port 4601
-npm run chat-ui                   # port 4800 -- one console, every target
-```
-
-Open `http://localhost:4800`, click **"MERIDIAN CORE (teller)"** in the target switcher.
-Click **"MERIDIAN CORE (supervisor)"** and ask the same Place Hold question again — same
-backend, same catalog, only the identity changed, and it actually posts. Full console design:
-[`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md).
-
-**The escalation demo** — force a session-timeout mid-flow at a write capability's risky
-`/post` step (via the live app's `/settings`), watch it fall through to a real
-`requestIntervention` prompt instead of a silent retry or a hang:
-
-```bash
-npm run replay -- \
-  --artifact evidence/artifacts-meridian/meridian-transfer-funds.artifact.json \
-  --registry evidence/artifacts-meridian/registry.json \
-  --params '{"username":"teller1","password":"password","branch":"MAIN-001","memberId":"100987","fromShare":"100987-S0001","toShare":"100987-MMKT-3","amount":"1.00"}' \
-  --interactive-escalation true
-```
-
-Type `yes`, then in a second terminal set `/settings`' Force error to `timeout` before
-answering the intervention prompt. Real evidence: `evidence/runs/replay-2026-08-27T01-08-57-002Z/`
-(see `ADAPTATION.md`). Reset `forcedInject` to `""` afterward.
-
-## Running without live services
-
-Plain `npm run replay` needs mock-bank running but never calls Gemini. Steps 11–13 (chat,
-assisted fallback, vision fallback) do call Gemini, same as discovery — no way to demo those
-without a real model call, by design. Steps 14–15 (canary, compliance) never call Gemini.
-
-## Running via Docker Compose
-
-Containerizes mock-bank (both tenants), the capability API, and the dashboard. The
-interactive headed-browser demos (steps 2, 2b, 4c, 12, 13) stay host-only — they can't run
-headless in a container.
-
-```bash
-cp .env.example .env   # fill in real values first
-docker compose up --build
-```
-
-Same ports as running natively (4000/4100/4700/4600). **Not build-tested** (Docker wasn't
-available in the environment that produced these files) — reviewed for correctness, not
-verified end-to-end. Full detail: [`docs/22-docker-and-containers.md`](docs/22-docker-and-containers.md).
-
-## Continuous integration
-
-`.github/workflows/ci.yml`: typecheck, the unit suite, and a dependency-audit gate on every
-push to `main`. One job, no deploy stage. [`docs/23-continuous-integration.md`](docs/23-continuous-integration.md).
-
-## Type-checking & tests
+## Testing and CI
 
 ```bash
 npm run typecheck
 npm test
 ```
 
-A real Vitest unit suite over the near-pure logic (checkpoints, redaction, allowlist
-matching, schema validation, the confidence/registry math, the replay engine's recovery/
-retry/escalation state machine, the discovery loop's own control flow, and more) — using a
-stub `Surface` and scripted fake model *outputs*, never a claim about what real Gemini would
-decide. What's deliberately not mock-tested: the real Playwright surface and Gemini's actual
-judgment — those are verified by the real runs in `/evidence` instead. Full coverage list and
-rationale: [`docs/21-testing-strategy.md`](docs/21-testing-strategy.md).
+332 Vitest tests across 38 files cover the logic that can be tested honestly without a real
+browser or model: checkpoints, redaction, allowlist matching, schema validation, confidence
+math, the replay engine's recovery and escalation state machine, and the discovery loop's
+control flow. They use a stub `Surface` and scripted model outputs. The real browser and the
+model's actual judgment are verified by the real runs checked into [`evidence/`](evidence).
+Details: [`docs/21-testing-strategy.md`](docs/21-testing-strategy.md).
+
+[GitHub Actions](.github/workflows/ci.yml) runs typecheck, tests, and
+`npm audit --omit=dev --audit-level=high` on every push and pull request to `main`.
+
+## Tech stack
+
+TypeScript (ESM) on Node.js 20, Playwright (Chromium), Google Gemini via `@google/genai`,
+Zod, Express with Helmet and rate limiting, EJS for the target apps, Vitest, Docker Compose,
+GitHub Actions.
+
+## Known limits
+
+- `knownOutcomes` (the expected error states) are written by hand. A single happy-path
+  discovery run never sees its own error states.
+- Mapping literal values to parameters is a small, hand-maintained table, not automatic.
+- Drift detection is per artifact on one machine, not fleet-wide.
+- `close-sub-account` picks the sub-account by page position; a production version needs a
+  `subAccountId` input.
+- The Docker setup was reviewed but not build-tested.
+- Code generation, one of the six suggested stretch goals, was skipped on purpose.
+
+Each limit is explained in the "Cuts" section of the relevant topic doc and in
+[`REPORT.md`](REPORT.md#7-cuts).
+
+## Project background
+
+This started as a take-home engineering assignment: build a real end-to-end slice of a
+computer-use automation system for banking software without APIs. It covers the required
+core and five of the six suggested stretch goals. A follow-up adaptation project then pointed
+the same core at MERIDIAN CORE, a hosted sample legacy console, with only config changes plus
+a few small, disclosed core fixes ([`ADAPTATION.md`](ADAPTATION.md)). The unified
+multi-target console and "register a new target" form go beyond both assignments
+([`docs/26-extended-console-and-onboarding.md`](docs/26-extended-console-and-onboarding.md)).
+
+Every number and claim in the docs is backed by a real run in [`evidence/`](evidence) or by
+the test suite.

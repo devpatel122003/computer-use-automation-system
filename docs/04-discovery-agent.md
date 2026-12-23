@@ -27,7 +27,7 @@ every single turn it's required to pick exactly one action and say, in one sente
 
 ### A real, end-to-end walkthrough
 
-This is the actual default goal `npm run run-agent` runs (from `README.md`'s Demo path, step
+This is the actual default goal `npm run run-agent` runs (from `docs/DEMO.md`'s demo path, step
 2): *"Sign on as operator demo_operator / demo_password, look up member 10001, open a new
 Savings sub-account with an initial deposit of $100, and reach the confirmation screen."*
 Here's what actually happens, turn by turn:
@@ -207,7 +207,7 @@ default timeout) now happens in one place instead of ten.
 
 ### Worked technical example
 
-Running the demo exactly as documented in `README.md`:
+Running the demo exactly as documented in `docs/DEMO.md`:
 
 ```bash
 npm run mock-bank        # separate terminal
@@ -260,5 +260,5 @@ tool name, its arguments, and the model's one-sentence `rationale` — the direc
 - [`05-artifact-schema.md`](05-artifact-schema.md) — what a finished discovery run becomes
 - [`07-guardrails-and-safety.md`](07-guardrails-and-safety.md) — how risky-action confirmation and the allowlist work
 - [`08-escalation-and-handoff.md`](08-escalation-and-handoff.md) — what happens after `escalate`
-- [`README.md`](../README.md) — "Demo path" step 2, the real command and output this walkthrough is drawn from
+- [`DEMO.md`](DEMO.md) — step 2, the real command and output this walkthrough is drawn from
 - [`REPORT.md`](../REPORT.md) — "1. Architecture," "Getting the 'why,' not just the 'what,' into the logs"

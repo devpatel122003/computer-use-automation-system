@@ -11,6 +11,9 @@ If you're new here, read in this order:
 
 ## Start here
 
+0. [`DEMO.md`](DEMO.md) — every command to run the project end to end, step by step,
+   including the MERIDIAN CORE adaptation demo path (run this alongside reading)
+
 1. [`00-problem-and-solution.md`](00-problem-and-solution.md) — what problem this solves, and
    what we built, in plain language first
 2. [`01-system-design.md`](01-system-design.md) — how all the pieces fit together
@@ -89,8 +92,7 @@ If you're new here, read in this order:
 
 ## Also see, at the repo root
 
-- [`../README.md`](../README.md) — setup instructions and the exact commands to run a live
-  demo end to end, including the MERIDIAN CORE adaptation demo path
+- [`../README.md`](../README.md) — project overview, architecture diagram, and quick start
 - [`../REPORT.md`](../REPORT.md) — the design write-up: a tight executive summary matching the
   brief's ~1–3 page ask, covering the seven required headings plus stretch goals, followed by
   the full detailed narrative (real bugs found, fixed, and re-verified live) those headings
@@ -101,7 +103,5 @@ If you're new here, read in this order:
 - [`../SECURITY.md`](../SECURITY.md) — the source-of-truth threat model
   ([`19-security-and-authentication.md`](19-security-and-authentication.md) is its
   long-form, plain-language companion)
-- [`../RUNBOOK.md`](../RUNBOOK.md) — the live-demo rehearsal script (click-by-click, with timing
-  and fallbacks)
 - [`../PRESENTATION.md`](../PRESENTATION.md) — the narrative to talk from in a one-on-one:
   the pitch, the decisions worth defending, what's real vs. mocked, and anticipated Q&A

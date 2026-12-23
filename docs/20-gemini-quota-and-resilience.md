@@ -68,7 +68,7 @@ and you run `npm run run-agent` for the fourth time today, having already burned
    same question instead — no waiting, no wasted retry against a model that can't answer.
 4. `gemini-3.5-flash-lite` answers normally, and the run continues as if nothing happened.
 
-This isn't hypothetical — the README notes that the evidence checked into this repo "was
+This isn't hypothetical — an earlier version of the README recorded that the evidence checked into this repo "was
 itself produced on gemini-3.5-flash-lite after several other models hit their daily cap
 during testing," i.e. this exact fallback path is what let development keep moving on a
 real day when the primary model ran dry.
@@ -226,5 +226,5 @@ Error: All configured Gemini models (gemini-3.7-flash, gemini-3.5-flash-lite, ge
 - [`04-discovery-agent.md`](04-discovery-agent.md) — the discovery loop that makes the majority of these calls
 - [`13-assisted-fallback-and-vision.md`](13-assisted-fallback-and-vision.md) — another real caller of this same retry/fallback logic
 - [`02-glossary.md`](02-glossary.md) — plain-language definitions of the terms used here
-- [`../README.md`](../README.md) — "Setup" and "Gemini quota fallback" for the same story with real CLI output
+- [`../README.md`](../README.md#quick-start) — "Quick start", where the fallback-model variables are set
 - [`../REPORT.md`](../REPORT.md) — the original design write-up this expands on

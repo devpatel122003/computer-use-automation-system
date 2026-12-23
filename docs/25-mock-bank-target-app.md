@@ -330,7 +330,7 @@ contract exists for.
   vision-grounded fallback exercised against `/legacy-widget-demo`
 - [`21-testing-strategy.md`](21-testing-strategy.md) — why this app, not a mock, is the right
   way to verify real browser/model behavior
-- [`../README.md`](../README.md) — the member-ID scenario table and exact commands to run each
+- [`DEMO.md`](DEMO.md) — the member-ID scenario table and exact commands to run each
   one live
 - [`../REPORT.md`](../REPORT.md) — "why this app" and the cross-tenant negative-control
   evidence

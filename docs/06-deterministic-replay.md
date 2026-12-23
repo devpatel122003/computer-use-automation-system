@@ -36,7 +36,7 @@ artifact** that discovery produced (see
 
 This project's demo artifact, `open-sub-account.artifact.json`, encodes: sign on, look up a
 member, open a new sub-account, and land on a confirmation page. Every example below is a real,
-documented command from this repo's own [`README.md`](../README.md) — not invented data.
+documented command from this repo's own [`DEMO.md`](DEMO.md) — not invented data.
 
 **Case 1 — a member who simply doesn't exist: member `40404`.**
 
@@ -414,5 +414,5 @@ same run is also what dropped this artifact's recorded confidence score from `hi
   matched" data is later mined for
 - [`../REPORT.md`](../REPORT.md) — see "3. Determinism & error handling" and "5. Escalation &
   handoff" for the original design write-up this doc expands on
-- [`../README.md`](../README.md) — steps 3, 4, 4b, 4c for the exact commands this doc's examples
+- [`DEMO.md`](DEMO.md) — steps 3, 4, 4b, 4c for the exact commands this doc's examples
   are drawn from

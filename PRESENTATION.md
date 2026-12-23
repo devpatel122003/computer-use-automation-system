@@ -1,7 +1,7 @@
 # Presentation Prep: One-on-One With Leadership
 
 *This is the doc to talk from, not read from. `REPORT.md` is the written design doc;
-`RUNBOOK.md` is the click-by-click demo script if you show it live; `docs/` is where every
+[`docs/DEMO.md`](docs/DEMO.md) has every demo command if you show it live; `docs/` is where every
 claim below has its full depth and evidence. This doc is the narrative — what to say, in what
 order, and how to answer when they push back.*
 
@@ -123,9 +123,9 @@ unprompted, near the end of the walkthrough:
 
 ---
 
-## 5. If they want to see it live (2–3 minutes, not the full RUNBOOK)
+## 5. If they want to see it live (2–3 minutes, not the full demo walkthrough)
 
-Full script with timings and fallbacks: `RUNBOOK.md`. If you only have a few minutes in a
+Every command, step by step: [`docs/DEMO.md`](docs/DEMO.md). If you only have a few minutes in a
 one-on-one, this is the tightest path that hits the highest-weighted criteria:
 
 1. `npm run chat-ui` (assumes mock-bank + capability-api + capability-api-meridian are

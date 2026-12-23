@@ -4,7 +4,7 @@
 
 The near-pure logic (does this checkpoint pass, is this text a secret, does this route match
 the allowlist, does the replay state machine recover/retry/escalate correctly) has a real,
-fast, 303-test Vitest suite behind it — but the two things that can't be honestly faked, a
+fast, 332-test Vitest suite behind it — but the two things that can't be honestly faked, a
 real browser and an LLM's actual judgment, are verified with real, checked-in evidence
 instead, because a test that mocks either of those would only prove the mock behaves the way
 its author assumed, not that the system works.
@@ -43,13 +43,13 @@ npm test
 ```
 
 ```
- Test Files  35 passed (35)
-      Tests  303 passed (303)
-   Start at  00:34:39
-   Duration  650ms (transform 1.10s, setup 0ms, import 1.94s, tests 236ms, environment 3ms)
+ Test Files  38 passed (38)
+      Tests  332 passed (332)
+   Start at  16:24:41
+   Duration  2.87s (transform 1.24s, setup 0ms, import 3.08s, tests 1.36s, environment 3ms)
 ```
 
-303 tests across 35 files, done in well under a second, with no browser window opening and no
+332 tests across 38 files, done in well under a second, with no browser window opening and no
 network call going out anywhere — because none of it needs a real page or a real model to
 prove itself.
 
@@ -97,7 +97,7 @@ less than it looks like it proves.
 
 ### What
 
-As of this pass: **303 tests across 35 files**, all in `src/**/*.test.ts`, run via `npm test`
+As of this pass: **332 tests across 38 files**, all in `src/**/*.test.ts`, run via `npm test`
 (Vitest). The full list of test files:
 
 ```
@@ -238,7 +238,7 @@ cherry-picked success.
 - Real evidence instead of mocks: `/evidence/artifacts/`, `/evidence/runs/`, produced by
   `npm run run-agent`, `npm run escalation-resume-demo`, `npm run escalation-resume-replay-demo`,
   `npm run vision-fallback-demo`, and `npm run replay`.
-- The design rationale in prose: README.md's "Type-checking & tests" section, and REPORT.md's
+- The design rationale in prose: README.md's "Testing and CI" section, and REPORT.md's
   "Architecture" section's "Verification" paragraph — both say the same thing this file expands
   on.
 
@@ -252,12 +252,12 @@ npm test
 Real output from this repo, right now:
 
 ```
- RUN  v4.1.10 /Users/devpatel/Desktop/interface.ai
+ RUN  v4.1.10 /home/user/computer-use-automation-system
 
- Test Files  35 passed (35)
-      Tests  303 passed (303)
-   Start at  00:34:39
-   Duration  650ms (transform 1.10s, setup 0ms, import 1.94s, tests 236ms, environment 3ms)
+ Test Files  38 passed (38)
+      Tests  332 passed (332)
+   Start at  16:24:41
+   Duration  2.87s (transform 1.24s, setup 0ms, import 3.08s, tests 1.36s, environment 3ms)
 ```
 
 Compare that to the honest cost of verifying real judgment: `npm run vision-fallback-demo`
@@ -303,6 +303,6 @@ because it's proving something a unit test structurally cannot.
   that stand in for browser/model mocking actually live
 - [`23-continuous-integration.md`](23-continuous-integration.md) — where this unit suite
   actually runs automatically
-- [`../README.md`](../README.md) — "Type-checking & tests" section, in full
+- [`../README.md`](../README.md#testing-and-ci) — "Testing and CI" section
 - [`../REPORT.md`](../REPORT.md) — "Architecture" section's "Verification" paragraph, and the
   adversarial-review bug list in "Cuts"

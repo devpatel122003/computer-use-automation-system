@@ -241,4 +241,4 @@ And the real summary line from that same run:
 - [`10-confidence-and-approval.md`](10-confidence-and-approval.md) — the approval state this report's disclosed limitation also applies to
 - [`../REPORT.md`](../REPORT.md) — §6 "Safety", §7 "Cuts" (no per-approver identity), and "A non-stretch-goal addition: compliance audit export"
 - [`../SECURITY.md`](../SECURITY.md) — the redaction and auth this report's own safety depends on
-- [`../README.md`](../README.md) — demo step 15, "Compliance/audit export"
+- [`DEMO.md`](DEMO.md) — step 15, "Compliance/audit export"

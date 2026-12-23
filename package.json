@@ -2,7 +2,31 @@
   "name": "computer-use-automation-system",
   "version": "0.1.0",
   "private": true,
-  "description": "Goal-driven computer-use agent that records discovery runs as replayable capability artifacts.",
+  "description": "LLM computer-use agent that learns a legacy web UI task once, records it as a typed capability artifact, and replays it deterministically with guardrails and human escalation.",
+  "keywords": [
+    "computer-use",
+    "llm-agent",
+    "ai-agent",
+    "browser-automation",
+    "playwright",
+    "rpa",
+    "gemini",
+    "deterministic-replay",
+    "legacy-systems",
+    "banking",
+    "guardrails",
+    "human-in-the-loop",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devpatel122003/computer-use-automation-system.git"
+  },
+  "homepage": "https://github.com/devpatel122003/computer-use-automation-system#readme",
+  "bugs": {
+    "url": "https://github.com/devpatel122003/computer-use-automation-system/issues"
+  },
+  "author": "Dev Patel",
   "type": "module",
   "engines": {
     "node": ">=20"

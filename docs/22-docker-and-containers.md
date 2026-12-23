@@ -256,4 +256,4 @@ first thing to do before trusting any of this in production.
 - [`23-continuous-integration.md`](23-continuous-integration.md) — the other piece of infrastructure this project added deliberately, and just as deliberately kept small
 - [`02-glossary.md`](02-glossary.md) — the short definition of "Container / Docker" this file expands on
 - [`../SECURITY.md`](../SECURITY.md) — "Containers" section, the security-focused version of this same story
-- [`../README.md`](../README.md) — "Running via Docker Compose" for the same walkthrough with real commands
+- [`DEMO.md`](DEMO.md#running-via-docker-compose) — "Running via Docker Compose" for the same walkthrough with real commands
